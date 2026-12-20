@@ -16,13 +16,16 @@
   .wrap { max-width: 1400px; margin: 0 auto; padding: 32px 24px 48px; }
   header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 20px; }
   h1 { font-size: 28px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
-  .lead { margin: 0; color: var(--muted); max-width: 62ch; line-height: 1.5; }
+  .lead { margin: 0; color: var(--muted); max-width: 62ch; line-height: 1.5; min-height: 3em; }
+  .lead b { font-variant-numeric: tabular-nums; }
   .lead b { color: var(--fg); font-weight: 600; }
-  .total { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 20px; min-width: 250px; }
+  .total { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 20px; width: 330px; max-width: 100%; flex: none; }
+  .total .big { min-width: 0; text-align: left; display: block; }
   .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   .big { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .chg { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .chg b { font-weight: 600; }
+  .chg b { font-weight: 600; display: inline-block; min-width: 6.5ch; }
+  .big { display: inline-block; text-align: right; min-width: 7ch; }
   .up { color: var(--ok); } .down { color: var(--bad); }
 
   .controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px;
@@ -50,7 +53,7 @@
   .card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .card h2 { margin: 0; font-size: 17px; font-weight: 600; }
   .card .big { font-size: 22px; }
-  .chart { position: relative; height: 200px; margin-top: 8px; }
+  .chart { position: relative; height: 200px; contain: layout; margin-top: 8px; }
   .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .tick text { fill: var(--muted); font-size: 11px; }
   .tick line { stroke: var(--grid); }
@@ -99,7 +102,26 @@
     </div>
   </div>
 
-  <div class="grid" id="grid"></div>
+  <div class="grid" id="grid">
+    <section class="card" id="c-CZ"><div class="top"><h2>Česko</h2><span class="big">—</span></div>
+      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
+      <div class="chart"></div></section>
+    <section class="card" id="c-HU"><div class="top"><h2>Maďarsko</h2><span class="big">—</span></div>
+      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
+      <div class="chart"></div></section>
+    <section class="card" id="c-SK"><div class="top"><h2>Slovensko</h2><span class="big">—</span></div>
+      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
+      <div class="chart"></div></section>
+    <section class="card" id="c-PL"><div class="top"><h2>Polsko</h2><span class="big">—</span></div>
+      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
+      <div class="chart"></div></section>
+    <section class="card" id="c-RO"><div class="top"><h2>Rumunsko</h2><span class="big">—</span></div>
+      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
+      <div class="chart"></div></section>
+    <section class="card" id="c-HR"><div class="top"><h2>Chorvatsko</h2><span class="big">—</span></div>
+      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
+      <div class="chart"></div></section>
+  </div>
 
   <footer>
     Všechny grafy sdílejí stejnou svislou osu (EUR), takže velikosti trhů jsou přímo porovnatelné. Srovnání „vs včera / vs min. týden“ bere stejný úsek dne.
@@ -121,6 +143,12 @@
   const pct = (v) => (v >= 0 ? '+' : '') + cs.format('.1f')(v) + '\u00a0%';
   const hhmm = (t) => { const m = Math.round(t * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
 
+  // karty jsou už v HTML, tady se jen najdou
+  const cards = MARKETS.map(([kod, name]) => {
+    const card = document.getElementById('c-' + kod);
+    return { kod, name, card, big: card.querySelector('.big'), cy: card.querySelector('.cy'), cw: card.querySelector('.cw'), chartEl: card.querySelector('.chart') };
+  });
+
   const raw = await d3.csv('data/trzby_hodinove.csv', d3.autoType);
   // hourly[kod][obdobi] = array of 24 (or fewer) values
   const hourly = {};
@@ -136,19 +164,9 @@
   };
 
   let mode = 'hod', t = 0, playing = false, speed = 1, last = null;
-  const HOURS_PER_SEC = 1.2; // 1× = celý den za 20 s
-
-  // build cards
-  const grid = document.getElementById('grid');
-  const cards = MARKETS.map(([kod, name]) => {
-    const card = document.createElement('section'); card.className = 'card';
-    card.innerHTML = `<div class="top"><h2></h2><span class="big">—</span></div>
-      <div class="chg"><span>vs včera <b class="cy">—</b></span><span>vs min. týden <b class="cw">—</b></span></div>
-      <div class="chart"></div>`;
-    card.querySelector('h2').textContent = name;
-    grid.append(card);
-    return { kod, name, card, big: card.querySelector('.big'), cy: card.querySelector('.cy'), cw: card.querySelector('.cw'), chartEl: card.querySelector('.chart') };
-  });
+  const HOURS_PER_SEC = 0.9; // 1× = celý den asi za 27 s
+  const TEXT_EVERY = 160;     // čísla se přepisují ~6× za sekundu, grafy jedou plynule
+  let lastText = 0, startedAt = 0;
 
   function series(kod, ob) {
     const arr = hourly[kod][ob] || [];
@@ -219,63 +237,78 @@
 
       Object.assign(c, { x, y, clip, now, dots, data, W });
     });
-    render();
+    render(true);
   }
 
-  function render() {
-    document.getElementById('clock').textContent = hhmm(t);
+  const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+  function render(force) {
     document.getElementById('slider').value = t;
     const tt = Math.min(t, NOW); // dnešek nemá data po aktuální hodině
-    let T = 0, Y = 0, Wk = 0; const rows = [];
     cards.forEach((c) => {
       const xp = c.x(t);
       c.clip.attr('width', xp);
-      c.now.attr('x1', xp).attr('x2', xp);
+      c.now.attr('transform', `translate(${xp},0)`);
       PERIODS.forEach((o) => {
         const lim = o === 'dnes' ? tt : t;
         const v = interp(c.data[o], lim);
         const show = v != null && (mode === 'kum' || lim >= 0.5);
-        c.dots[o].attr('opacity', show ? 1 : 0).attr('cx', c.x(lim)).attr('cy', show ? c.y(v) : 0);
+        c.dots[o].attr('opacity', show ? 1 : 0).attr('transform', `translate(${c.x(lim)},${show ? c.y(v) : 0})`);
       });
+    });
+    const nowMs = performance.now();
+    if (!force && nowMs - lastText < TEXT_EVERY) return;
+    lastText = nowMs;
+    renderText(tt);
+  }
+  function renderText(tt) {
+    setText(document.getElementById('clock'), hhmm(t));
+    let T = 0, Y = 0, Wk = 0; const rows = [];
+    cards.forEach((c) => {
       const d = cumAt(hourly[c.kod].dnes, tt), y = cumAt(hourly[c.kod].vcera, tt), w = cumAt(hourly[c.kod].minuly_tyden, tt);
       T += d; Y += y; Wk += w;
-      c.big.textContent = eur(d);
+      setText(c.big, eur(d));
       setPct(c.cy, y ? (d / y - 1) * 100 : null); setPct(c.cw, w ? (d / w - 1) * 100 : null);
       rows.push({ name: c.name, g: y ? d / y - 1 : -Infinity });
     });
-    document.getElementById('tot-today').textContent = eur(T);
+    setText(document.getElementById('tot-today'), eur(T));
     setPct(document.getElementById('tot-y'), Y ? (T / Y - 1) * 100 : null);
     setPct(document.getElementById('tot-w'), Wk ? (T / Wk - 1) * 100 : null);
-    document.getElementById('lead-time').textContent = hhmm(tt);
-    document.getElementById('lead-total').textContent = eur(T);
+    setText(document.getElementById('lead-time'), hhmm(tt));
+    setText(document.getElementById('lead-total'), eur(T));
     const g = Y ? (T / Y - 1) * 100 : 0;
     const lc = document.getElementById('lead-chg');
-    lc.textContent = cs.format('.1f')(Math.abs(g)) + '\u00a0% ' + (g >= 0 ? 'víc' : 'méně');
-    lc.className = g >= 0 ? 'up' : 'down';
-    document.getElementById('lead-leader').textContent = rows.sort((a, b) => b.g - a.g)[0].name;
+    setText(lc, cs.format('.1f')(Math.abs(g)) + '\u00a0% ' + (g >= 0 ? 'víc' : 'méně'));
+    lc.classList.toggle('up', g >= 0); lc.classList.toggle('down', g < 0);
+    setText(document.getElementById('lead-leader'), rows.sort((a, b) => b.g - a.g)[0].name);
   }
   function setPct(el, v) {
-    if (v == null || !isFinite(v)) { el.textContent = '—'; el.className = el.className.replace(/\b(up|down)\b/g, ''); return; }
-    el.textContent = pct(v); el.classList.toggle('up', v >= 0); el.classList.toggle('down', v < 0);
+    if (v == null || !isFinite(v)) { setText(el, '—'); el.classList.remove('up', 'down'); return; }
+    setText(el, pct(v)); el.classList.toggle('up', v >= 0); el.classList.toggle('down', v < 0);
   }
 
   // animation
   const playBtn = document.getElementById('play');
   function setPlaying(p) {
     playing = p; playBtn.textContent = p ? '❚❚ Pauza' : '▶ Přehrát'; last = null;
-    if (p) { if (t >= 24) t = 0; requestAnimationFrame(tick); }
+    if (p) { if (t >= 24) t = 0; startedAt = 0; requestAnimationFrame(tick); } else render(true);
   }
   function tick(ts) {
     if (!playing) return;
-    if (last != null) { t = Math.min(24, t + (ts - last) / 1000 * HOURS_PER_SEC * speed); }
+    if (!startedAt) startedAt = ts;
+    if (last != null) {
+      const dt = Math.min(50, ts - last) / 1000;              // žádné skoky po zaseknutém snímku
+      const k = Math.min(1, (ts - startedAt) / 700);          // plynulý rozjezd
+      const ramp = k * k * (3 - 2 * k);
+      t = Math.min(24, t + dt * HOURS_PER_SEC * speed * ramp);
+    }
     last = ts; render();
     if (t >= 24) { setPlaying(false); return; }
     requestAnimationFrame(tick);
   }
   playBtn.addEventListener('click', () => setPlaying(!playing));
-  document.getElementById('restart').addEventListener('click', () => { t = 0; render(); setPlaying(true); });
-  document.getElementById('now').addEventListener('click', () => { setPlaying(false); t = NOW; render(); });
-  document.getElementById('slider').addEventListener('input', (e) => { setPlaying(false); t = +e.target.value; render(); });
+  document.getElementById('restart').addEventListener('click', () => { t = 0; render(true); setPlaying(true); });
+  document.getElementById('now').addEventListener('click', () => { t = NOW; setPlaying(false); });
+  document.getElementById('slider').addEventListener('input', (e) => { if (playing) setPlaying(false); t = +e.target.value; render(true); });
   document.getElementById('speed').addEventListener('change', (e) => { speed = +e.target.value; });
   document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
     mode = b.dataset.mode;
@@ -285,14 +318,14 @@
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input, select')) return;
     if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
-    if (e.key === 'ArrowRight') { setPlaying(false); t = Math.min(24, Math.floor(t) + 1); render(); }
-    if (e.key === 'ArrowLeft') { setPlaying(false); t = Math.max(0, Math.ceil(t) - 1); render(); }
+    if (e.key === 'ArrowRight') { setPlaying(false); t = Math.min(24, Math.floor(t) + 1); render(true); }
+    if (e.key === 'ArrowLeft') { setPlaying(false); t = Math.max(0, Math.ceil(t) - 1); render(true); }
   });
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(build, 120); });
 
   build();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t = NOW; render(); }
-  else setPlaying(true);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t = NOW; render(true); }
+  else setTimeout(() => setPlaying(true), 400); // nechá stránku nejdřív v klidu vykreslit
 })();
 </script>
 </body>
